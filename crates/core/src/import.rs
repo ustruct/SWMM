@@ -115,7 +115,14 @@ fn convert_inner(
         return crate::bnp::convert_bnp(core, bnp);
     }
     let mut nested_error = None;
-    for archive in files.iter().filter(|f| ARCHIVES.contains(&extension(f).as_str())) {
+    let stem = |p: &Path| p.file_stem().map(|s| s.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let outer = stem(path);
+    let mut archives: Vec<&PathBuf> = files.iter().filter(|f| ARCHIVES.contains(&extension(f).as_str())).collect();
+    archives.sort_by_cached_key(|f| {
+        let size = fs::metadata(f).map(|m| m.len()).unwrap_or(0);
+        (stem(f) != outer, std::cmp::Reverse(size))
+    });
+    for archive in archives {
         log::info!("Trying archive {}", archive.display());
         let before = crate::origin::snapshot();
         match convert_inner(core, archive, meta.clone(), depth + 1) {

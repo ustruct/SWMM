@@ -320,6 +320,15 @@ fn convert(
     let p = plain_ext(&e);
     let wiiu_fres = raw.len() > 0x70 && &raw[..4] == b"FRES" && raw[8..10] == [0xfe, 0xff];
     let groups = |i: usize| if wiiu_fres { u16::from_be_bytes([raw[0x50 + 2 * i], raw[0x51 + 2 * i]]) } else { 0 };
+    if wiiu_fres
+        && groups(1) > 0
+        && groups(0) == 0
+        && crate::tex::gx2::parse(&raw)
+            .is_ok_and(|s| !s.is_empty() && s.iter().all(|t| t.image_size == 0 && t.mip_size > 0))
+    {
+        log::info!("{name}: only mip levels in it (a Wii U Tex2 file); Switch keeps them in the .Tex file");
+        return Err(NOT_NEEDED);
+    }
     if wiiu_fres && p != "bfres" && groups(1) > 0 && groups(0) == 0 && (2..11).all(|g| groups(g) == 0) {
         let stock = report.game.read(&format!("{}{name}", report.prefix));
         let stock = stock.map(|d| if d.starts_with(b"Yaz0") { yaz0::decompress(&d).map(|d| d.to_vec()).unwrap_or(d) } else { d });
